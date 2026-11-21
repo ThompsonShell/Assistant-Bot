@@ -119,6 +119,11 @@ class Settings(BaseSettings):
     github_token: str | None = None
     github_api_base: str = "https://api.github.com"
     github_poll_interval_seconds: int = 120
+    # Only events that happened within this many minutes trigger a notification.
+    # Older ones (found after the bot was off, or commits authored days ago and
+    # merged now) are stored silently and still show up in /today, /github, /stats.
+    # 0 = no limit.
+    github_notify_max_age_minutes: int = 120
     # Optional: your own GitHub login, to distinguish "my" activity in analytics.
     github_owner_login: str | None = None
     enable_scheduler: bool = True
