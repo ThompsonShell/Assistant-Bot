@@ -2,6 +2,9 @@
 
 Newest first. One entry per feature or fix.
 
+## 2026-12-03
+- **Deployment files:** `docker-compose.prod.yml` (app + Redis, data in a volume at `/data`, dashboard on the server's localhost only), Dockerfile with the pinned `claude` CLI and a writable `/data`, `backend/.dockerignore`, `deploy/server.env.example`, `deploy/setup-ubuntu.sh`, `deploy/backup.sh` and the step-by-step guide `docs/DEPLOY.md`. Not built with Docker (no daemon in the build sandbox); checked: compose renders, the app starts with the compose settings, the pinned CLI version exists on npm. Free-hosting terms are unverified.
+
 ## 2026-11-21
 - **GitHub notifications no longer replay the past:** only events from the last `GITHUB_NOTIFY_MAX_AGE_MINUTES` (default 120) send a notification; older ones found after the bot was off, or commits authored days ago and merged now, are stored silently. More than 5 fresh events in one poll become one digest message instead of a flood.
 

@@ -1,0 +1,54 @@
+# Assistant-Bot on ONE small Linux server (Docker + Docker Compose v2).
+#
+#   cp deploy/server.env.example .env      # then fill it in (chmod 600 .env)
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# The bot only makes outbound connections (Telegram, GitHub, Jira, Claude), so
+# nothing here is open to the internet. The dashboard listens on the server's
+# own localhost only; reach it with an SSH tunnel:  ssh -L 8000:localhost:8000 you@server
+#
+# Run exactly ONE copy of the bot per Telegram token. Stop the bot on your
+# laptop first, otherwise Telegram splits the messages between the two.
+
+services:
+  app:
+    build:
+      context: ./backend
+      args:
+        INSTALL_CLAUDE_CLI: "1"      # "0" when you use ANTHROPIC_API_KEY instead of a subscription
+    image: assistant-bot:latest
+    restart: unless-stopped
+    env_file: .env                   # secrets live ONLY in this file on the server, never in git
+    environment:
+      # Paths inside the container; everything that must survive lives in the volume at /data.
+      DATABASE_URL: sqlite+pysqlite:////data/lifeos.db
+      REDIS_URL: redis://redis:6379/0
+      RUNTIME_STATE_FILE: /data/claude_runtime.json
+      CHANNEL_STATE_FILE: /data/channel_state.json
+      DIARY_PHOTO_DIR: /data/diary_photos
+      ENABLE_SCHEDULER: "true"
+      AUTO_CREATE_TABLES: "true"
+    volumes:
+      - botdata:/data
+    ports:
+      - "127.0.0.1:8000:8000"        # localhost of the server only
+    depends_on:
+      - redis
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+volumes:
+  botdata:

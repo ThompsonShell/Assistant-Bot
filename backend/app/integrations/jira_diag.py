@@ -111,7 +111,7 @@ def main(env_path: str | None = None) -> int:
             print(f"⚠️ {p}")
             ok = False
     else:
-        print("Fayl topilmadi (skript orqali ishga tushiring: ./scripts/check-jira.sh)")
+        print("(.env fayli tekshirilmadi: serverda uni Docker o'qiydi. Fayl tekshiruvi uchun ./scripts/check-jira.sh)")
 
     print("\n=== 2. Bot nimani ko'radi ===")
     missing = jira.missing_settings()

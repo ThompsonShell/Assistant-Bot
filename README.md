@@ -10,6 +10,8 @@ first-class requirements.
 > bot (commands + free-text chat), and a Claude AI provider you connect by API
 > key or (opt-in) your Claude subscription. Calendar/planning comes next.
 
+> **Serverga o'rnatish (24/7):** [docs/DEPLOY.md](docs/DEPLOY.md)
+
 ## Telegram bot & Claude chat (Phase 3)
 
 The Telegram bot responds **only to your chat id** (everyone else is refused)

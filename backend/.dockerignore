@@ -1,0 +1,14 @@
+# Keep secrets, local data and dev leftovers out of the image.
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.env
+.env.*
+*.db
+*.sqlite3
+data
+channel_state.json
+claude_runtime.json
+tests

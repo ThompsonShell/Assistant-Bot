@@ -25,7 +25,7 @@ There is no separate worker. One process runs: web app, Telegram thread, schedul
 - `./scripts/run-local.sh` is the owner's way to run it. It creates `.env` on first run, `source`s it (so the values are exported to the process), kills an old `uvicorn app.main`, then `exec uvicorn app.main:create_app --factory --port 8000`.
 - `create_app()` (`app/main.py`) does: create tables if `AUTO_CREATE_TABLES` (default true), bootstrap the admin user, start the scheduler (`_start_scheduler`), start the bot thread (`_start_telegram_bot`), mount routers (health, auth, github, notifications, calendar, chat, web).
 - Standalone: `python -m app.jobs.telegram_bot` (bot only), `python -m app.jobs.github_poll` (one poll).
-- Docker: `backend/Dockerfile` (non-root, `/health` healthcheck) and `docker-compose.yml` (db + redis + app). **No Railway/VPS config exists in the repo.**
+- Docker: `backend/Dockerfile` (non-root, `/health` healthcheck, optional pinned `claude` CLI via `INSTALL_CLAUDE_CLI`), `docker-compose.yml` (development: Postgres + Redis + app) and `docker-compose.prod.yml` (one small server: app + Redis, SQLite and photos in the `botdata` volume at `/data`, dashboard bound to the server's localhost). Server steps: `docs/DEPLOY.md`; helpers in `deploy/`.
 
 ## 3. Telegram bot internals (`app/jobs/telegram_bot.py`)
 
