@@ -5,8 +5,8 @@ main = "src/index.ts"
 compatibility_date = "2026-08-01"
 workers_dev = true
 
-# Created with:  npx wrangler d1 create assistant-bot
-# Paste the printed database_id below (it is an identifier, not a secret).
+# `npm run deploy` creates the database and writes its id into wrangler.local.toml (gitignored).
+# Keep the placeholder here.
 [[d1_databases]]
 binding = "DB"
 database_name = "assistant-bot"
@@ -32,5 +32,5 @@ REVIEW_HOURS = "9,14,20"
 DIARY_HOUR = "21"
 CLAUDE_MODEL = "claude-sonnet-5-6"
 
-# Secrets (never in this file) - set with `npx wrangler secret put <NAME>`:
+# Secrets (never in this file) - uploaded by `npm run deploy`:
 #   TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET, OWNER_CHAT_ID, [ANTHROPIC_API_KEY]

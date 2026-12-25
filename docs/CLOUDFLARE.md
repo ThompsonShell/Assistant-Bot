@@ -25,67 +25,41 @@ Bu `cloudflare/` papkasidagi **alohida TypeScript versiya**: Telegram xabarlarni
 Pro obunangiz faqat `claude` dasturi orqali ishlaydi, Cloudflare'da u yo'q. Ikki yo'l bor:
 
 1. **Bepul:** hech narsa qo'shmang. Bot Cloudflare Workers AI'ga o'tadi (kuniga 10 000 Neuron bepul). Model kichik (Llama 3.1 8B), o'zbek tilida sifati Claude'dan ancha past bo'lishi mumkin. Men uni o'zbekcha bilan sinab ko'rmaganman.
-2. **Claude API kaliti** (console.anthropic.com, to'lov har so'rov uchun, Pro obunadan alohida): `wrangler secret put ANTHROPIC_API_KEY`. Model `wrangler.toml` dagi `CLAUDE_MODEL` (hozir `claude-sonnet-5-6`). Arzonroq: `claude-haiku-5-5`. Taxminiy narx (o'lchanmagan, narxlar jadvalidan hisoblangan): Sonnet 5.6 ~1 centga yaqin har javob, Haiku 5.5 ~0.05 cent.
+2. **Claude API kaliti** (console.anthropic.com, to'lov har so'rov uchun, Pro obunadan alohida): `.env` ga `ANTHROPIC_API_KEY` yozing va deploy'da `y` deng. Model `wrangler.toml` dagi `CLAUDE_MODEL` (hozir `claude-sonnet-5-6`). Arzonroq: `claude-haiku-5-5`. Taxminiy narx (o'lchanmagan, narxlar jadvalidan hisoblangan): Sonnet 5.6 ~1 centga yaqin har javob, Haiku 5.5 ~0.05 cent.
 
 Kalit bo'lmasa va `[ai]` o'chirilsa, bot buyruqlarni ishlatadi, suhbatga esa "AI ulanmagan" deydi.
 
-## O'rnatish (taxminan 15 daqiqa)
+## O'rnatish (bitta buyruq)
 
-Hammasi **o'z kompyuteringizda** (Node 20+). Tokenlarni chatga yubormang: ular faqat terminalda.
+`wrangler login` qilgan **o'z kompyuteringizda**. **Node 22.19 yoki yangiroq** kerak (`node -v`).
 
-```bash
-cd Assistant-Bot/cloudflare
-npm install
-npx wrangler login          # brauzer ochiladi, Cloudflare akkauntingizga kiring (bepul akkaunt)
-```
-
-**1. Ma'lumotlar bazasi (D1)**
+Avval Python botni to'xtating (lokal: Ctrl+C; serverda: `docker compose down`). Keyin:
 
 ```bash
-npx wrangler d1 create assistant-bot
+cd Assistant-Bot && git pull && cd cloudflare && npm install && npm run deploy
 ```
 
-Chiqqan `database_id` ni `wrangler.toml` dagi `REPLACE_WITH_D1_DATABASE_ID` o'rniga qo'ying (bu maxfiy emas, identifikator), keyin:
+Skript (`scripts/deploy.mjs`) o'zi:
 
-```bash
-npx wrangler d1 migrations apply assistant-bot --remote
-```
+1. Cloudflare login'ni tekshiradi.
+2. `../.env` dan **faqat** `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ANTHROPIC_API_KEY` ni o'qiydi (yo'q bo'lsa yashirin so'raydi). Qiymatlar ekranga chiqmaydi va diskka yozilmaydi.
+3. D1 bazasini yaratadi (bor bo'lsa qayta ishlatadi), jadvallarni qo'llaydi. Migratsiya uchun `Y` deb javob bering.
+4. Worker'ni joylaydi, secret'larni yuklaydi, `WEBHOOK_SECRET` ni o'zi tasodifiy yaratadi.
+5. `/health` ni tekshiradi va **so'ragandan keyin** Telegram webhook'ni ulaydi.
 
-**2. Maxfiy qiymatlar (secret).** Har biri so'raganda kiritiladi, ekranda ko'rinmaydi:
+Savollar:
+- *"ANTHROPIC_API_KEY topildi (PULLIK API)..."*: `N` bossangiz bepul Workers AI ishlaydi.
+- *"... webhook'ni hozir ulaymi?"*: Python bot to'xtagan bo'lsa `y`.
 
-```bash
-npx wrangler secret put TELEGRAM_BOT_TOKEN      # BotFather tokeni (hozirgi .env dagi TELEGRAM_BOT_TOKEN)
-npx wrangler secret put OWNER_CHAT_ID           # sizning chat id (hozirgi .env dagi TELEGRAM_CHAT_ID)
-openssl rand -hex 24                            # tasodifiy parol hosil qiladi, uni nusxalang
-npx wrangler secret put WEBHOOK_SECRET          # shu parolni kiriting
-# ixtiyoriy, pullik Claude uchun:
-npx wrangler secret put ANTHROPIC_API_KEY
-```
+Akkauntda hali `workers.dev` subdomain bo'lmasa, wrangler nom tanlashni so'raydi. Skriptni qayta ishga tushirish xavfsiz (kod yangilanganda ham shu buyruq).
 
-**3. Joylash**
-
-```bash
-npx wrangler deploy
-```
-
-Oxirida `https://assistant-bot.<sizning-nom>.workers.dev` manzili chiqadi. `…/health` ni brauzerda oching: `ok` ko'rinishi kerak.
-
-**4. Python botni to'xtating, so'ng webhook'ni ulang.** Birinchi navbatda lokal/serverdagi polling botni o'chiring (Ctrl+C yoki `docker compose down`). Keyin shu terminalda (qiymatlar faqat shu sessiyada qoladi):
-
-```bash
-export TELEGRAM_BOT_TOKEN='...'     # xuddi shu token
-export WEBHOOK_SECRET='...'         # 2-qadamdagi xuddi shu parol
-export WORKER_URL='https://assistant-bot.<sizning-nom>.workers.dev'
-node scripts/set-webhook.mjs
-```
-
-"Webhook o'rnatildi" chiqsa, Telegram'da botga `/start` yozing.
-
-**5. Tekshirish:** `/word hello - salom`, `/review`, `/add Test ertaga`, `/tasks`, oddiy matn (suhbat). Ertalab 08:00 da xabar kelishi kerak (Toshkent vaqti; zona `DISPLAY_TIMEZONE` da).
+Oxirida Telegram'da `/start` yozing, so'ng `/word hello - salom`, `/review`, `/add Test ertaga`, oddiy matn. Ertalabki xabar 08:00 da keladi (zona `DISPLAY_TIMEZONE`, `wrangler.toml` da).
 
 ## Orqaga qaytish (Python botga)
 
 ```bash
+# tokenni shu terminalda bering (qiymat saqlanmaydi):
+read -rs TELEGRAM_BOT_TOKEN && export TELEGRAM_BOT_TOKEN
 node scripts/set-webhook.mjs --delete    # webhook'ni o'chiradi
 ```
 
@@ -105,7 +79,7 @@ Python botdagi so'zlar, vazifalar va kundalik bu versiyaga **ko'chirilmaydi** (a
 
 ```bash
 cd cloudflare
-npm test          # 30 test: SM-2 Python bilan solishtirish + haqiqiy workerd/D1 da to'liq oqim
+npm test          # 36 test: SM-2 (Python bilan), workerd/D1 da to'liq oqim, deploy skripti (soxta wrangler)
 npm run typecheck
 ```
 
