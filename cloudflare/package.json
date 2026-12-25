@@ -1,0 +1,24 @@
+{
+  "name": "assistant-bot-cloudflare",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Assistant-Bot on Cloudflare Workers: Telegram webhook + D1 + Cron Triggers",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "dry-run": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "miniflare": "^4.20260730.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}

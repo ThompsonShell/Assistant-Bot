@@ -11,6 +11,7 @@ first-class requirements.
 > key or (opt-in) your Claude subscription. Calendar/planning comes next.
 
 > **Serverga o'rnatish (24/7):** [docs/DEPLOY.md](docs/DEPLOY.md)
+> **Cloudflare Workers (bepul, webhook):** [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)
 
 ## Telegram bot & Claude chat (Phase 3)
 

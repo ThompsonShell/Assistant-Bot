@@ -1,0 +1,36 @@
+# Assistant-Bot on Cloudflare Workers (free plan).
+# Telegram webhook -> Worker, state in D1, schedules via Cron Triggers.
+name = "assistant-bot"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+workers_dev = true
+
+# Created with:  npx wrangler d1 create assistant-bot
+# Paste the printed database_id below (it is an identifier, not a secret).
+[[d1_databases]]
+binding = "DB"
+database_name = "assistant-bot"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# One hourly trigger; the handler decides what is due in the local timezone.
+[triggers]
+crons = ["0 * * * *"]
+
+# Free fallback chat model (10,000 Neurons/day free). Used only when no
+# ANTHROPIC_API_KEY secret is set.
+[ai]
+binding = "AI"
+
+[vars]
+DISPLAY_TIMEZONE = "Asia/Tashkent"
+WEATHER_CITY = "Toshkent"
+WEATHER_LAT = "41.3111"
+WEATHER_LON = "69.2797"
+MORNING_HOUR = "8"
+REVIEW_HOURS = "9,14,20"
+DIARY_HOUR = "21"
+CLAUDE_MODEL = "claude-sonnet-5-6"
+
+# Secrets (never in this file) - set with `npx wrangler secret put <NAME>`:
+#   TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET, OWNER_CHAT_ID, [ANTHROPIC_API_KEY]

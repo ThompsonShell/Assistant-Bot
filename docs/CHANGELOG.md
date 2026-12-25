@@ -2,6 +2,9 @@
 
 Newest first. One entry per feature or fix.
 
+## 2026-12-25
+- **Cloudflare Workers version (`cloudflare/`, new, separate from the Python bot):** Telegram webhook (secret-token check, owner-only, retried `update_id` processed once, always 200), D1 storage (`migrations/0001_init.sql`), hourly Cron Trigger with local-time jobs and an idempotency table (08:00 brief with Open-Meteo weather, due-word nudges, diary nudge), commands `/start /menu /help /word /review /add /tasks /done /diary /stats /remember /memory /brief /cancel`, guided one-question flows, Claude chat with history and memory via the Anthropic API key, or free Workers AI, or a notice. SM-2 is a port checked against the Python bot over 500+ generated sequences. 30 tests (unit + real workerd/D1 via Miniflare with faked Telegram/Anthropic/Open-Meteo). Not ported: GitHub, Jira, news, channels, paper-diary photos. Not verified: a real deploy, real Telegram delivery, real CPU time against the 10 ms free limit, Workers AI quality in Uzbek. The Claude Pro subscription cannot be used there. Guide: `docs/CLOUDFLARE.md`; webhook helper `cloudflare/scripts/set-webhook.mjs` (never prints the token).
+
 ## 2026-12-03
 - **Deployment files:** `docker-compose.prod.yml` (app + Redis, data in a volume at `/data`, dashboard on the server's localhost only), Dockerfile with the pinned `claude` CLI and a writable `/data`, `backend/.dockerignore`, `deploy/server.env.example`, `deploy/setup-ubuntu.sh`, `deploy/backup.sh` and the step-by-step guide `docs/DEPLOY.md`. Not built with Docker (no daemon in the build sandbox); checked: compose renders, the app starts with the compose settings, the pinned CLI version exists on npm. Free-hosting terms are unverified.
 
