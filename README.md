@@ -1,26 +1,54 @@
 # Private AI LifeOS
 
-A **private, single-user** personal intelligence & productivity platform — your
-own digital chief-of-staff. It watches your GitHub activity, plans your week,
-tracks productivity, and notifies you privately, with security and privacy as
-first-class requirements.
+A **private, single-user** personal assistant: a two-way Telegram bot plus a web
+dashboard. It helps you study (vocabulary, reading, diary), plans your tasks,
+watches your GitHub and Jira, and sends a morning brief, with security and
+privacy as first-class requirements.
 
-> **Status:** Phase 3 — **Dashboard + two-way Telegram bot + Claude chat.**
-> On top of GitHub monitoring and analytics: a web dashboard, a private Telegram
-> bot (commands + free-text chat), and a Claude AI provider you connect by API
-> key or (opt-in) your Claude subscription. Calendar/planning comes next.
+There are two separate versions. Run **only one at a time** per bot token.
 
-> **Serverga o'rnatish (24/7):** [docs/DEPLOY.md](docs/DEPLOY.md)
-> **Cloudflare Workers (bepul, webhook):** [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)
+| | Python bot (`backend/`) | Cloudflare Workers (`cloudflare/`) |
+|---|---|---|
+| Features | everything below | menu, words, tasks, text diary, stats, Claude chat, morning brief |
+| Runs on | your machine or a small Linux server | Cloudflare (webhook + D1 + cron), no server |
+| Claude | API key or Pro/Max subscription | API key or free Workers AI (no subscription) |
+| Guide | [LOCAL_SETUP.md](LOCAL_SETUP.md) (laptop), [docs/DEPLOY.md](docs/DEPLOY.md) (server, 24/7) | [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) |
 
-## Telegram bot & Claude chat (Phase 3)
+> **Not verified yet:** the production Docker image build and a real Cloudflare
+> deploy. Both are covered by automated tests only.
 
-The Telegram bot responds **only to your chat id** (everyone else is refused)
-and offers commands plus free-text chat:
+More docs: [architecture](docs/ARCHITECTURE.md) ·
+[changelog](docs/CHANGELOG.md) · [open questions](docs/OPEN_QUESTIONS.md)
 
-- `/today`, `/week`, `/month` — GitHub activity analytics
-- `/github` — latest events · `/repos` — watched repos · `/help`
-- any other message → answered by **Claude** (if connected)
+## Telegram bot
+
+The bot responds **only to your chat id**; everyone else is refused. Send
+`/menu` for buttons. A command sent without arguments asks you for what it needs.
+
+| Group | Commands |
+|---|---|
+| Learning | `/word` `/words` `/review` (SM-2 spaced repetition) `/quiz` `/read` `/summary` `/tried` `/topic` `/readlog` `/drill` |
+| Diary | `/diary` `/learned` `/recall` `/photo` `/date` `/delete_entry` `/stats` `/streak` |
+| Planning | `/plan` `/tasks` `/done` |
+| GitHub | `/today` `/week` `/month` `/github` `/repos` |
+| World | `/news` (`/news space`) `/weather` `/jira` `/channels` |
+| Other | `/menu` `/bugun` `/remember` `/memory` `/forget` `/effort` `/cancel` `/help` |
+
+- **Chat:** any other message is answered by Claude, if connected. It sees recent
+  messages, facts saved with `/remember`, and today's date.
+- **Paper diary:** send a photo of a handwritten page. Claude reads it, and
+  nothing counts until you confirm. Photos are stored locally and sent to Claude
+  to be read.
+- **Jira:** `/jira` lists your open issues; `/jira add <title>` and `/jira sync`
+  create issues only after a preview and your tap. It never edits or deletes.
+  `/jira status` checks the connection.
+- **Scheduled messages:** morning brief (weather, clothing tip, news), word
+  review, diary, quiz and reading reminders, matching posts from public channels
+  you choose, and GitHub alerts.
+
+`/jira`, `/channels` and `/news` are hidden from the menus until configured. All
+settings are described in [.env.example](.env.example). Set `DISPLAY_TIMEZONE`
+(e.g. `Asia/Tashkent`): the default is `UTC`, and reminder times follow it.
 
 ### Connecting Claude — two options
 
@@ -43,23 +71,23 @@ isn't connected (deterministic fallback — no cost, no key).
 
 ## Design decisions (so far)
 
-- **No automated AI yet.** The MVP is deterministic and costs nothing to run.
-  A Claude Pro subscription **cannot** legitimately power an unattended backend
-  — the supported path for that is the Claude *API*. AI access sits behind a
-  provider abstraction (`app/providers`) with a no-AI `DeterministicProvider`
-  active today, so the Claude API can be dropped in later as a config change.
-- **Runs on your own machine.** The GitHub module will **poll** (no public
-  webhook URL needed) and notifications will use Telegram **long-polling** —
+- **AI is optional.** Claude sits behind a provider abstraction (`app/providers`):
+  Claude API, Claude subscription, or a no-AI `DeterministicProvider` fallback.
+- **Runs on your own machine.** The GitHub module **polls** (no public
+  webhook URL needed) and the bot uses Telegram **long-polling** —
   both work from a home machine with no inbound ports.
 - **Secure modular monolith.** One FastAPI backend with clean module
-  boundaries; Postgres + Redis.
+  boundaries. Postgres in Docker Compose, SQLite when run locally; Redis for
+  login sessions and rate limiting.
 
 ## Tech stack
 
-- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL, Redis
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy 2, Alembic,
+  APScheduler, PostgreSQL or SQLite, Redis
 - **Security:** Argon2id passwords, optional TOTP 2FA, server-side sessions,
   CSRF protection, login rate limiting, structured logging with secret
   redaction, append-only audit log
+- **Cloudflare version:** TypeScript, Workers, D1, Cron Triggers, Vitest
 - **Dev/infra:** Docker Compose, pytest
 
 ## Quick start (Docker)
@@ -74,6 +102,7 @@ docker compose up --build
 
 Then:
 
+- `http://localhost:8000/` → web dashboard
 - `GET http://localhost:8000/health` → liveness
 - `GET http://localhost:8000/ready` → DB + Redis readiness
 - `GET http://localhost:8000/docs` → interactive API docs
@@ -82,6 +111,10 @@ On first start the app creates your admin user from `ADMIN_USERNAME` /
 `ADMIN_PASSWORD`. It never overwrites an existing user.
 
 ## Run the backend locally (without Docker)
+
+The short way is `./scripts/run-local.sh` from the repository root: it creates
+`.env` on first run and starts the app. See [LOCAL_SETUP.md](LOCAL_SETUP.md).
+Or by hand:
 
 ```bash
 cd backend
@@ -119,11 +152,20 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-Covered: secret redaction, password hashing, TOTP, audit-log redaction, and the
-full auth flow (login, CSRF-protected logout, rate limiting, session listing,
-TOTP setup/enable/enforcement).
+Covered: auth and security, GitHub polling and analytics, the Telegram flows,
+study and diary, Jira, news, weather, AI providers and deployment files.
 
-## Auth API (Foundation)
+The Cloudflare version has its own suite (Node 22.19+), with fake Telegram and
+AI responses:
+
+```bash
+cd cloudflare
+npm install
+npm test
+npm run typecheck
+```
+
+## Auth API
 
 | Method | Path | Notes |
 |---|---|---|
@@ -139,7 +181,7 @@ TOTP setup/enable/enforcement).
 State-changing requests send the CSRF token (from the login/`me` response) in
 the `X-CSRF-Token` header. The session id lives in an HttpOnly cookie.
 
-## GitHub Monitoring (Phase 2)
+## GitHub monitoring
 
 Watches repositories by **polling** (no public URL needed — works on a home
 machine). Each event is de-duplicated by its GitHub id, the actor is tagged,
@@ -156,6 +198,8 @@ dashboard and, if configured, pushed to your private Telegram bot.
    the dashboard feed.
 3. Start the app — a background poller runs every `GITHUB_POLL_INTERVAL_SECONDS`.
    You can also poll once on demand: `python -m app.jobs.github_poll`.
+   Events older than `GITHUB_NOTIFY_MAX_AGE_MINUTES` (default 120) are stored
+   without a notification, so a restart does not flood you.
 
 **Actor tagging:** `human`, `bot` (`*[bot]`), `github_action`
 (`github-actions[bot]`), `app`, or `unknown`. It **never** claims a commit was
@@ -167,6 +211,7 @@ AI-assisted work is indistinguishable from human work here and is tagged
 |---|---|---|
 | GET | `/github/repos` | list watched repos |
 | POST | `/github/repos` | `{owner, name}` — start watching (CSRF) |
+| POST | `/github/repos/watch-all` | watch all repos your token can access (CSRF) |
 | DELETE | `/github/repos/{id}` | stop watching (CSRF); events are kept |
 | GET | `/github/events` | activity feed; filters: `repo`, `actor_type`, `limit` |
 | GET | `/github/analytics?range=` | `today\|yesterday\|week\|last_week\|month\|last_month\|year` |
@@ -181,6 +226,16 @@ volume, not productivity*. Ranges honour `DISPLAY_TIMEZONE`.
 > to any contact — a hard project rule. Tokens are never logged or returned by
 > any endpoint; raw event payloads are redacted before storage.
 
+## Other APIs
+
+| Prefix | What it does |
+|---|---|
+| `/chat` | send a message to Claude, read or clear the history |
+| `/calendar` | AI plan, tasks (create, list, update, delete), today, analytics |
+| `/notifications` | list channels, send a test message |
+
+Full details are in the interactive docs at `/docs`.
+
 ## Security posture
 
 - No public registration; exactly one user.
@@ -188,28 +243,35 @@ volume, not productivity*. Ranges honour `DISPLAY_TIMEZONE`.
   detail; a redaction filter masks them as defense-in-depth.
 - Every sensitive action is written to an append-only audit log.
 - Sessions are server-side (Redis) and individually revocable.
-- Future integrations (GitHub, calendar) start **read-only**, least-privilege,
-  and no outbound message is ever sent without explicit, separate opt-in.
+- Integrations are least-privilege: GitHub is **read-only**, and Jira issues are
+  created only after you confirm a preview.
+- With Claude connected, your chat messages, saved facts and diary photos are
+  sent to Anthropic to be processed.
 
 ## Project layout
 
 ```
-backend/app/
-  config.py          settings (env-driven)
-  redaction.py       secret redaction (logs/audit/AI context)
-  logging_config.py  structured JSON logging
-  db.py              engine/session helpers
-  models/            User, AuditLog
-  security/          passwords, TOTP, sessions, rate limit, CSRF, deps
-  audit/             audit-log service
-  providers/         AI provider interface + DeterministicProvider (no-AI)
-  integrations/github/  client, actor tagging, event summarizer, poller
-  notifications/     channel interface + Telegram + dashboard + notifier
-  analytics/         timezone-aware ranges + GitHub metrics
-  jobs/              background poll job (CLI + scheduler)
-  models/            User, AuditLog, GitHubRepo, GitHubEvent, Notification
-  api/               health + auth + github routes
-  main.py            application factory (+ optional poll scheduler)
-backend/alembic/     migrations (0001 foundation, 0002 github monitoring)
-backend/tests/       pytest suite (SQLite + fakeredis, no network)
+backend/
+  app/
+    main.py          application factory, scheduler and bot startup
+    config.py        settings (env-driven)
+    redaction.py     secret redaction (logs/audit/AI context)
+    api/             health, auth, github, calendar, chat, notifications, web
+    bot/             command registry, menus, guided flows, Jira flow, memory
+    jobs/            Telegram bot, GitHub poll, morning brief, reminders, channels
+    study/           vocabulary (SM-2), reading, paper diary, statistics
+    integrations/    GitHub, Jira, weather, news, public Telegram channels
+    providers/       Claude API, Claude subscription, no-AI fallback
+    notifications/   channel interface, Telegram, dashboard, notifier
+    analytics/       timezone-aware ranges + GitHub metrics
+    security/        passwords, TOTP, sessions, rate limit, CSRF
+    audit/           audit-log service
+    models/          database tables
+    web/             dashboard page
+  alembic/           migrations
+  tests/             pytest suite (no network)
+cloudflare/          TypeScript Workers version (src, migrations, tests, deploy)
+deploy/              server setup, backup, env example
+docs/                architecture, changelog, deploy guides, open questions
+scripts/             local run and connection checks
 ```
