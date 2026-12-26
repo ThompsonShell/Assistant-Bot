@@ -11,6 +11,8 @@ from typing import Protocol
 
 import httpx
 
+from ..redaction import redact_text
+
 logger = logging.getLogger("lifeos.notifications")
 
 
@@ -53,7 +55,8 @@ class TelegramChannel:
             resp.raise_for_status()
             return True, None
         except Exception as exc:  # noqa: BLE001
-            # Never log the token; only a short error string.
-            msg = str(exc)[:200]
+            # httpx errors quote the URL, which contains the token: mask it, because
+            # this text is logged, stored and shown in the delivery history.
+            msg = redact_text(str(exc))[:200]
             logger.warning("telegram send failed", extra={"extra_fields": {"error": msg}})
             return False, msg
