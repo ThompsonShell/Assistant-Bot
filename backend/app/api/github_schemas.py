@@ -5,6 +5,8 @@ import datetime as dt
 
 from pydantic import BaseModel, Field, field_validator
 
+from ..redaction import redact_text
+
 
 class RepoCreate(BaseModel):
     owner: str = Field(min_length=1, max_length=120)
@@ -61,6 +63,12 @@ class NotificationInfo(BaseModel):
     channel: str
     delivered: bool
     error: str | None
+
+    @field_validator("error")
+    @classmethod
+    def _mask_secrets(cls, value: str | None) -> str | None:
+        """Rows saved by older versions may contain a token inside a URL."""
+        return redact_text(value) if value else value
 
 
 class PollResult(BaseModel):

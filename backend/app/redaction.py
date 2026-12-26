@@ -56,7 +56,11 @@ _VALUE_PATTERNS = [
     re.compile(r"\bgho_[A-Za-z0-9]{20,}\b"),              # GitHub OAuth token
     re.compile(r"\b(?:ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"), # other GitHub tokens
     re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),      # Slack
-    re.compile(r"\bsk-[A-Za-z0-9]{20,}\b"),               # generic "sk-" API keys
+    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),               # "sk-" keys, incl. Claude sk-ant-...
+    re.compile(r"\bATATT[A-Za-z0-9_=-]{10,}"),            # Atlassian (Jira) API token
+    # Telegram bot token. It is part of the API URL (".../bot<token>/method"), so
+    # there is no word boundary before the digits.
+    re.compile(r"(?<!\d)\d{6,12}:[A-Za-z0-9_-]{20,}"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),                  # AWS access key id
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{10,}"),   # bearer tokens
 ]

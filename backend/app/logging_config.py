@@ -6,7 +6,7 @@ import json
 import logging
 from typing import Any
 
-from .redaction import redact_text
+from .redaction import redact, redact_text
 
 
 class JsonFormatter(logging.Formatter):
@@ -20,11 +20,10 @@ class JsonFormatter(logging.Formatter):
             "message": redact_text(record.getMessage()),
         }
         # Attach any structured extras passed via logging's `extra=`.
-        for key, value in getattr(record, "extra_fields", {}).items():
-            payload[key] = value
+        payload.update(redact(getattr(record, "extra_fields", {})))
         if record.exc_info:
             payload["exc"] = redact_text(self.formatException(record.exc_info))
-        return json.dumps(payload, default=str)
+        return json.dumps(payload, default=lambda o: redact_text(str(o)))
 
 
 class RedactionFilter(logging.Filter):
@@ -46,6 +45,10 @@ def configure_logging(level: str = "INFO") -> None:
 
     root.handlers.clear()
     root.addHandler(handler)
+
+    # httpx logs every request URL at INFO, and Telegram URLs contain the bot token.
+    for name in ("httpx", "httpcore"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
     # Align uvicorn's loggers with our handler.
     for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
